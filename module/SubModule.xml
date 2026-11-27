@@ -2,7 +2,7 @@
 <Module xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/BUTR/Bannerlord.XmlSchemas/master/SubModule.xsd">
   <Id value="Messenger" />
-  <Name value="Messenger - 信使" />
+  <Name value="Messenger" />
   <Version value="v0.1.0" />
   <DefaultModule value="false" />
   <ModuleCategory value="Singleplayer" />
