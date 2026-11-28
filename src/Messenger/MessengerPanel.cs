@@ -4,25 +4,29 @@ using System.Reflection;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.Engine.GauntletUI;
+using TaleWorlds.InputSystem;
 using TaleWorlds.Library;
 using TaleWorlds.ScreenSystem;
 
 namespace Messenger
 {
-    /// <summary>
-    /// Shows a "send messenger" button while the encyclopedia is open on a hero page, and handles
-    /// the cost confirmation. Relies on plain reflection so it does not need Harmony.
-    /// </summary>
     internal static class MessengerPanel
     {
         private const string LayerName = "MessengerLayer";
         private const string MovieName = "MessengerButton";
         private const BindingFlags All = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
+        // 与 prefab 保持一致：底部居中、300×66、距底 40
+        private const float ButtonWidth = 300f;
+        private const float ButtonHeight = 66f;
+        private const float ButtonBottom = 40f;
+
         private static ScreenBase _screen;
         private static GauntletLayer _layer;
         private static MessengerPanelVM _vm;
         private static Hero _currentHero;
+        private static string _lastState;
+        private static DateTime _lastGauntletClickUtc;
 
         internal static void Tick()
         {
@@ -31,6 +35,7 @@ namespace Messenger
                 if (Campaign.Current == null || Hero.MainHero == null || Hero.MainHero.IsDead)
                 {
                     Hide();
+                    LogState("no-campaign");
                     return;
                 }
 
@@ -38,21 +43,37 @@ namespace Messenger
                 if (top == null)
                 {
                     Hide();
+                    LogState("no-screen");
                     return;
                 }
 
                 var view = FindEncyclopediaView(top);
-                if (view == null || !IsEncyclopediaOpen(view))
+                if (view == null)
                 {
                     Hide();
+                    LogState("top=" + top.GetType().Name + " view=null");
                     return;
                 }
 
-                var data = GetField(view, "_encyclopediaData");
-                var page = data == null ? null : GetField(data, "_activeDatasource");
-                if (page == null || page.GetType().Name != "EncyclopediaHeroPageVM")
+                if (!IsEncyclopediaOpen(view))
                 {
                     Hide();
+                    LogState("top=" + top.GetType().Name + " view=open-false");
+                    return;
+                }
+
+                var page = GetActivePage(view);
+                if (page == null)
+                {
+                    Hide();
+                    LogState("top=" + top.GetType().Name + " view=open page=null");
+                    return;
+                }
+
+                if (page.GetType().Name != "EncyclopediaHeroPageVM")
+                {
+                    Hide();
+                    LogState("page=" + page.GetType().Name);
                     return;
                 }
 
@@ -60,6 +81,7 @@ namespace Messenger
                 if (hero == null)
                 {
                     Hide();
+                    LogState("hero-page hero=null");
                     return;
                 }
 
@@ -70,19 +92,31 @@ namespace Messenger
                     _vm.ButtonText = hero.HasMet ? Localization.ButtonText : Localization.NotMet;
                     _vm.IsVisible = true;
                 }
+
+                LogState("hero=" + hero.Name + " hasMet=" + hero.HasMet);
             }
             catch (Exception exception)
             {
-                Log.Error("Could not update the encyclopedia messenger button.", exception);
+                Log.Error("Panel tick failed.", exception);
                 Hide();
             }
         }
+
+        private static DateTime _lastOpenUtc;
 
         internal static void SendCurrent()
         {
             try
             {
+                if ((DateTime.UtcNow - _lastOpenUtc).TotalMilliseconds < 800)
+                {
+                    Log.Info("SendCurrent ignored (cooldown).");
+                    return;
+                }
+
+                _lastOpenUtc = DateTime.UtcNow;
                 var hero = _currentHero;
+                Log.Info("SendCurrent: hero=" + (hero == null ? "null" : hero.Name.ToString()));
                 if (hero == null)
                 {
                     return;
@@ -116,6 +150,12 @@ namespace Messenger
                 var cost = MessengerEngine.ComputeCost(distance, relation, isRuler, isClanLeader, atWar);
                 var days = MessengerEngine.ComputeDays(distance, atWar);
 
+                if (MessengerBehavior.Instance != null && MessengerBehavior.Instance.HasPending)
+                {
+                    Message(Localization.AlreadyInTransit);
+                    return;
+                }
+
                 if (MessengerBehavior.Instance == null || !MessengerBehavior.Instance.CanAfford(cost))
                 {
                     Message(Localization.NotEnoughGold);
@@ -126,12 +166,8 @@ namespace Messenger
                     atWar ? Localization.SendTextWar : string.Empty);
 
                 InformationManager.ShowInquiry(new InquiryData(
-                    Localization.SendTitle,
-                    text,
-                    true,
-                    true,
-                    Localization.SendConfirm,
-                    Localization.SendCancel,
+                    Localization.SendTitle, text, true, true,
+                    Localization.SendConfirm, Localization.SendCancel,
                     () => MessengerBehavior.Instance.Send(hero, cost, days, atWar),
                     null), false, false);
             }
@@ -139,6 +175,72 @@ namespace Messenger
             {
                 Log.Error("Could not open the messenger dialog.", exception);
             }
+        }
+
+        /// <summary>
+        /// 百科的 Gauntlet 图层不吃我们的鼠标事件，这里用底层输入做命中检测。
+        /// </summary>
+        private static void CheckManualClick()
+        {
+            if (_vm == null || !_vm.IsVisible)
+            {
+                return;
+            }
+
+            if (!Input.IsKeyReleased(InputKey.LeftMouseButton))
+            {
+                return;
+            }
+
+            if ((DateTime.UtcNow - _lastGauntletClickUtc).TotalMilliseconds < 400)
+            {
+                return;
+            }
+
+            // 有弹窗（确认框/到达提示）时不要用手动命中，否则点弹窗按钮会被再次识别成点按钮
+            try
+            {
+                if (InformationManager.IsAnyInquiryActive())
+                {
+                    return;
+                }
+            }
+            catch
+            {
+            }
+
+            var resolution = Input.Resolution;
+            var mouse = Input.MousePositionPixel;
+            var left = (resolution.X - ButtonWidth) / 2f;
+            var topFromTop = resolution.Y - ButtonBottom - ButtonHeight;
+            var topFromBottom = ButtonBottom;
+
+            var inTopOrigin = mouse.X >= left && mouse.X <= left + ButtonWidth
+                              && mouse.Y >= topFromTop && mouse.Y <= topFromTop + ButtonHeight;
+            var inBottomOrigin = mouse.X >= left && mouse.X <= left + ButtonWidth
+                                 && mouse.Y >= topFromBottom && mouse.Y <= topFromBottom + ButtonHeight;
+
+            if (inTopOrigin || inBottomOrigin)
+            {
+                Log.Info("Manual button click detected. mouse=" + mouse + " res=" + resolution);
+                SendCurrent();
+            }
+        }
+
+        internal static void NotifyGauntletClick()
+        {
+            _lastGauntletClickUtc = DateTime.UtcNow;
+        }
+
+        private static void LogState(string state)
+        {
+            if (state == _lastState)
+            {
+                return;
+            }
+
+            _lastState = state;
+            Log.Info("Panel: " + state);
         }
 
         private static void EnsureLayer(ScreenBase screen)
@@ -150,17 +252,26 @@ namespace Messenger
 
             if (_layer != null && _screen != null)
             {
-                try
-                {
-                    _screen.RemoveLayer(_layer);
-                }
-                catch
-                {
-                }
+                try { _screen.RemoveLayer(_layer); } catch { }
             }
 
             _vm = new MessengerPanelVM();
-            _layer = new GauntletLayer(LayerName, 300, false);
+            var maxOrder = 0;
+            try
+            {
+                foreach (var existing in screen.Layers)
+                {
+                    if (existing?.InputRestrictions != null && existing.InputRestrictions.Order > maxOrder)
+                    {
+                        maxOrder = existing.InputRestrictions.Order;
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            _layer = new GauntletLayer(LayerName, Math.Max(100, maxOrder + 10), false);
             _layer.InputRestrictions.SetInputRestrictions(true, InputUsageMask.Mouse);
             _layer.LoadMovie(MovieName, _vm);
             screen.AddLayer(_layer);
@@ -169,8 +280,19 @@ namespace Messenger
                 screen.ActivateAllLayers();
             }
 
+            // 关键：新加的图层必须走一次布局，否则 EventManager.UsableArea 为空，
+            // GauntletLayer.HitTest 永远 false，鼠标事件会穿透到下层。
+            try
+            {
+                screen.UpdateLayout();
+            }
+            catch
+            {
+                try { _layer.UpdateLayout(); } catch { }
+            }
+
             _screen = screen;
-            Log.Info("Messenger button layer attached to " + screen.GetType().Name + ".");
+            Log.Info("Messenger button layer attached to " + screen.GetType().Name + " (order " + Math.Max(100, maxOrder + 10) + ").");
         }
 
         private static void Hide()
@@ -185,6 +307,16 @@ namespace Messenger
 
         private static object FindEncyclopediaView(ScreenBase screen)
         {
+            var property = screen.GetType().GetProperty("EncyclopediaScreenManager", All);
+            if (property != null)
+            {
+                var value = property.GetValue(screen);
+                if (value != null)
+                {
+                    return value;
+                }
+            }
+
             foreach (var field in screen.GetType().GetFields(All))
             {
                 if (field.Name.IndexOf("ncyclopedia", StringComparison.OrdinalIgnoreCase) < 0)
@@ -193,7 +325,7 @@ namespace Messenger
                 }
 
                 var value = field.GetValue(screen);
-                if (value != null && value.GetType().Name == "GauntletMapEncyclopediaView")
+                if (value != null && value.GetType().Name.IndexOf("EncyclopediaView", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     return value;
                 }
@@ -205,7 +337,13 @@ namespace Messenger
         private static bool IsEncyclopediaOpen(object view)
         {
             var property = view.GetType().GetProperty("IsEncyclopediaOpen", All);
-            return property != null && (bool)property.GetValue(view);
+            return property != null && property.GetValue(view) is bool open && open;
+        }
+
+        private static object GetActivePage(object view)
+        {
+            var data = GetField(view, "_encyclopediaData");
+            return data == null ? null : GetField(data, "_activeDatasource");
         }
 
         private static object GetField(object target, string name)

@@ -17,6 +17,11 @@ namespace Messenger
         internal const string NotMet = "你还没有见过这个人，无法派遣信使。";
         internal const string AlreadyInParty = "对方就在你的队伍里，直接对话即可。";
 
+        internal const string AlreadyInTransit = "已有一名信使在路上了，等他回来再派吧。";
+        internal const string ArrivedTitle = "信使已抵达";
+        internal const string ArrivedText = "信使已经找到 {0}。要现在开始对话吗？";
+        internal const string TalkNow = "开始对话";
+        internal const string TalkLater = "稍后";
         internal const string FailedTitle = "信使未能送达";
         internal const string FailedText = "{0} 暂时无法会面：{1}\n已退还 {2} 金。";
 

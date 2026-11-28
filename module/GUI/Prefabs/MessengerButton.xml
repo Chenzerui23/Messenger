@@ -1,15 +1,16 @@
 <Prefab>
   <Window>
-    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="220" SuggestedHeight="56"
-            HorizontalAlignment="Right" VerticalAlignment="Bottom" MarginRight="40" MarginBottom="150"
-            IsVisible="@IsVisible">
+    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="300" SuggestedHeight="66"
+            HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="40"
+            Sprite="BlankWhiteSquare_9" Color="#B3000000" IsVisible="@IsVisible">
       <Children>
         <ButtonWidget Id="MessengerButton" DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
-                      WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="220" SuggestedHeight="50"
+                      WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="280" SuggestedHeight="52"
+                      HorizontalAlignment="Center" VerticalAlignment="Center"
                       Brush="Popup.Done.Button.NineGrid" Command.Click="ExecuteSend">
           <Children>
             <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
-                        Text="@ButtonText" Brush="Popup.Button.Text" />
+                        Text="@ButtonText" Brush="Popup.Button.Text" Brush.FontSize="24" />
           </Children>
         </ButtonWidget>
       </Children>

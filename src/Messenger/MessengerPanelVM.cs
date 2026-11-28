@@ -41,6 +41,8 @@ namespace Messenger
 
         public void ExecuteSend()
         {
+            Log.Info("ExecuteSend clicked.");
+            MessengerPanel.NotifyGauntletClick();
             MessengerPanel.SendCurrent();
         }
     }

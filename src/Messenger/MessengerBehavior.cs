@@ -19,6 +19,8 @@ namespace Messenger
         internal static MessengerBehavior Instance { get; private set; }
 
         private List<string> _pending = new List<string>();
+        private static readonly System.Collections.Generic.Dictionary<string, DateTime> RecentDeliveries =
+            new System.Collections.Generic.Dictionary<string, DateTime>();
 
         public MessengerBehavior()
         {
@@ -35,12 +37,21 @@ namespace Messenger
             dataStore.SyncData("messengerPending", ref _pending);
         }
 
+        internal bool HasPending => _pending != null && _pending.Count > 0;
+
         internal bool CanAfford(int cost) => Hero.MainHero != null && Hero.MainHero.Gold >= cost;
 
         internal void Send(Hero target, int cost, int days, bool atWar)
         {
             try
             {
+                if (HasPending)
+                {
+                    InformationManager.DisplayMessage(new InformationMessage(Localization.AlreadyInTransit));
+                    Log.Info("Send refused: another messenger is still on the way.");
+                    return;
+                }
+
                 if (target == null || Hero.MainHero == null || !CanAfford(cost))
                 {
                     return;
@@ -50,7 +61,7 @@ namespace Messenger
                 _pending.Add(Encode(target.StringId, days, cost, atWar));
                 Log.Info($"Sent messenger to {target.Name} (cost {cost}, {days} day(s), war={atWar}).");
                 InformationManager.DisplayMessage(new InformationMessage(
-                    string.Format(Localization.SentMessage, target.Name, days)));
+                    string.Format(Localization.SentMessage, days)));
             }
             catch (Exception exception)
             {
@@ -89,6 +100,14 @@ namespace Messenger
 
         private void Deliver(string heroId, int cost)
         {
+            if (RecentDeliveries.TryGetValue(heroId, out var last) &&
+                (DateTime.UtcNow - last).TotalSeconds < 15)
+            {
+                Log.Info("Skip duplicate delivery for " + heroId + ".");
+                return;
+            }
+
+            RecentDeliveries[heroId] = DateTime.UtcNow;
             var hero = FindHero(heroId);
             if (hero == null)
             {
@@ -116,22 +135,21 @@ namespace Messenger
 
             try
             {
-                var playerData = new ConversationCharacterData(
-                    Hero.MainHero.CharacterObject, MobileParty.MainParty.Party,
-                    false, false, false, false, false, false);
-                var partnerData = new ConversationCharacterData(
-                    hero.CharacterObject, hero.PartyBelongedTo.Party,
-                    false, false, false, false, false, false);
+                InformationManager.ShowInquiry(new InquiryData(
+                    Localization.ArrivedTitle,
+                    string.Format(Localization.ArrivedText, hero.Name),
+                    true,
+                    true,
+                    Localization.TalkNow,
+                    Localization.TalkLater,
+                    () => MessengerConversation.Request(hero),
+                    null), false, false);
 
-                CampaignMapConversation.OpenConversation(playerData, partnerData);
-                Log.Info($"Remote conversation opened with {hero.Name}.");
+                Log.Info("Messenger arrived at " + hero.Name + ", asked player to talk.");
             }
             catch (Exception exception)
             {
-                Log.Error("Remote conversation failed.", exception);
-                var refund = cost / 2;
-                Hero.MainHero.ChangeHeroGold(refund);
-                Message(Localization.FailedTitle, string.Format(Localization.FailedText, hero.Name, ReasonText("error"), refund));
+                Log.Error("Could not show the arrival dialog.", exception);
             }
         }
 
