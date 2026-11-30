@@ -43,8 +43,24 @@ namespace Messenger
                 if (top == null)
                 {
                     Hide();
+                    RemoveLayer();
                     LogState("no-screen");
                     return;
+                }
+
+                // 有弹窗时彻底移除按钮图层，避免挡住弹窗按钮
+                try
+                {
+                    if (InformationManager.IsAnyInquiryActive())
+                    {
+                        Hide();
+                        RemoveLayer();
+                        LogState("inquiry-active");
+                        return;
+                    }
+                }
+                catch
+                {
                 }
 
                 var view = FindEncyclopediaView(top);
@@ -303,6 +319,29 @@ namespace Messenger
             }
 
             _currentHero = null;
+        }
+
+        private static void RemoveLayer()
+        {
+            if (_layer == null)
+            {
+                return;
+            }
+
+            try
+            {
+                if (_screen != null)
+                {
+                    _screen.RemoveLayer(_layer);
+                }
+            }
+            catch
+            {
+            }
+
+            _layer = null;
+            _vm = null;
+            _screen = null;
         }
 
         private static object FindEncyclopediaView(ScreenBase screen)

@@ -75,6 +75,10 @@
 
 ## 更新日志
 
+### v0.1.2
+- 存档安全：在途信使由 `List<string>` 改为单个字符串保存（同一时间只有 1 名在途），避免列表类型在 `SyncData` 中的序列化风险。旧版本在途信使不会迁移，最多丢失一次在途。
+- 稳定性：`MessengerConversation.Tick` 整体包 try/catch 并补齐 `Game.Current` / `Hero.MainHero` / `MainParty` / `PartyBelongedTo` 空检查，异常不再抛回游戏主循环。
+
 ### v0.1.1
 - 按钮移到底部居中并放大，避免挡住人物界面。
 - 修复：关闭百科后按钮不消失（补 `IsVisible` 绑定）。

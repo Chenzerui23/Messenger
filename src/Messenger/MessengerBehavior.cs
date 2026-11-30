@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using TaleWorlds.CampaignSystem;
-using TaleWorlds.CampaignSystem.Conversation;
 using TaleWorlds.CampaignSystem.GameState;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.Core;
@@ -10,17 +9,16 @@ using TaleWorlds.Library;
 namespace Messenger
 {
     /// <summary>
-    /// Schedules messengers and opens the vanilla conversation when they arrive.
-    /// Pending messengers are stored as encoded strings so the vanilla save system can persist
-    /// them without a custom saveable type.
+    /// 同一时间只允许一名信使在途，所以只需要保存一个字符串：
+    /// "heroId|daysLeft|cost|atWar"。字符串是原版 SyncData 最稳妥的类型。
     /// </summary>
     public class MessengerBehavior : CampaignBehaviorBase
     {
         internal static MessengerBehavior Instance { get; private set; }
 
-        private List<string> _pending = new List<string>();
-        private static readonly System.Collections.Generic.Dictionary<string, DateTime> RecentDeliveries =
-            new System.Collections.Generic.Dictionary<string, DateTime>();
+        private static readonly Dictionary<string, DateTime> RecentDeliveries = new Dictionary<string, DateTime>();
+
+        private string _pendingEntry;
 
         public MessengerBehavior()
         {
@@ -34,10 +32,10 @@ namespace Messenger
 
         public override void SyncData(IDataStore dataStore)
         {
-            dataStore.SyncData("messengerPending", ref _pending);
+            dataStore.SyncData("messengerPendingEntry", ref _pendingEntry);
         }
 
-        internal bool HasPending => _pending != null && _pending.Count > 0;
+        internal bool HasPending => !string.IsNullOrEmpty(_pendingEntry);
 
         internal bool CanAfford(int cost) => Hero.MainHero != null && Hero.MainHero.Gold >= cost;
 
@@ -45,6 +43,11 @@ namespace Messenger
         {
             try
             {
+                if (target == null || Hero.MainHero == null)
+                {
+                    return;
+                }
+
                 if (HasPending)
                 {
                     InformationManager.DisplayMessage(new InformationMessage(Localization.AlreadyInTransit));
@@ -52,14 +55,14 @@ namespace Messenger
                     return;
                 }
 
-                if (target == null || Hero.MainHero == null || !CanAfford(cost))
+                if (!CanAfford(cost))
                 {
                     return;
                 }
 
                 Hero.MainHero.ChangeHeroGold(-cost);
-                _pending.Add(Encode(target.StringId, days, cost, atWar));
-                Log.Info($"Sent messenger to {target.Name} (cost {cost}, {days} day(s), war={atWar}).");
+                _pendingEntry = Encode(target.StringId, days, cost, atWar);
+                Log.Info("Sent messenger to " + target.Name + " (cost " + cost + ", " + days + " day(s), war=" + atWar + ").");
                 InformationManager.DisplayMessage(new InformationMessage(
                     string.Format(Localization.SentMessage, days)));
             }
@@ -73,24 +76,27 @@ namespace Messenger
         {
             try
             {
-                for (var i = _pending.Count - 1; i >= 0; i--)
+                if (!HasPending)
                 {
-                    if (!TryParse(_pending[i], out var heroId, out var daysLeft, out var cost, out var atWar))
-                    {
-                        _pending.RemoveAt(i);
-                        continue;
-                    }
-
-                    daysLeft--;
-                    if (daysLeft > 0)
-                    {
-                        _pending[i] = Encode(heroId, daysLeft, cost, atWar);
-                        continue;
-                    }
-
-                    _pending.RemoveAt(i);
-                    Deliver(heroId, cost);
+                    return;
                 }
+
+                if (!TryParse(_pendingEntry, out var heroId, out var daysLeft, out var cost, out var atWar))
+                {
+                    Log.Info("Dropped malformed messenger entry: " + _pendingEntry);
+                    _pendingEntry = null;
+                    return;
+                }
+
+                daysLeft--;
+                if (daysLeft > 0)
+                {
+                    _pendingEntry = Encode(heroId, daysLeft, cost, atWar);
+                    return;
+                }
+
+                _pendingEntry = null;
+                Deliver(heroId, cost);
             }
             catch (Exception exception)
             {
@@ -108,6 +114,7 @@ namespace Messenger
             }
 
             RecentDeliveries[heroId] = DateTime.UtcNow;
+
             var hero = FindHero(heroId);
             if (hero == null)
             {
@@ -120,15 +127,14 @@ namespace Messenger
             {
                 var refund = cost / 2;
                 Hero.MainHero.ChangeHeroGold(refund);
-                Log.Info($"Messenger to {hero.Name} failed ({failure}), refunded {refund}.");
+                Log.Info("Messenger to " + hero.Name + " failed (" + failure + "), refunded " + refund + ".");
                 Message(Localization.FailedTitle, string.Format(Localization.FailedText, hero.Name, ReasonText(failure), refund));
                 return;
             }
 
             if (!(Game.Current.GameStateManager.ActiveState is MapState))
             {
-                // Should not happen (daily ticks run on the map), but retry next day instead of losing the delivery.
-                _pending.Add(Encode(heroId, 1, cost, false));
+                _pendingEntry = Encode(heroId, 1, cost, false);
                 Log.Info("Messenger arrived but the map is not active; retrying tomorrow.");
                 return;
             }
@@ -200,7 +206,7 @@ namespace Messenger
             heroId = parts[0];
             return int.TryParse(parts[1], out daysLeft)
                    && int.TryParse(parts[2], out cost)
-                   && bool.TryParse(parts[3] == "1" ? "true" : "false", out atWar);
+                   && (parts[3] == "1" || parts[3] == "0");
         }
 
         private static string ReasonText(string reason)

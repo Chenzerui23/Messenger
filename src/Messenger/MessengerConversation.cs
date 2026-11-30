@@ -10,6 +10,7 @@ namespace Messenger
 {
     /// <summary>
     /// 延迟到安全帧再打开地图对话，避免在每日结算（地图帧内部）直接开会话导致黑屏。
+    /// 整个 Tick 都包在 try/catch 内，绝不把异常抛回游戏主循环。
     /// </summary>
     internal static class MessengerConversation
     {
@@ -35,28 +36,41 @@ namespace Messenger
                 return;
             }
 
-            if ((DateTime.UtcNow - _requestedAtUtc).TotalSeconds < 0.8)
-            {
-                return;
-            }
-
-            var state = Game.Current.GameStateManager.ActiveState;
-            if (!(state is MapState))
-            {
-                return;
-            }
-
-            var top = ScreenManager.TopScreen;
-            if (top == null || top.GetType().Name.IndexOf("Map", StringComparison.OrdinalIgnoreCase) < 0)
-            {
-                return;
-            }
-
-            var hero = _pending;
-            _pending = null;
-
             try
             {
+                if ((DateTime.UtcNow - _requestedAtUtc).TotalSeconds < 0.8)
+                {
+                    return;
+                }
+
+                var game = Game.Current;
+                if (game == null || Hero.MainHero == null || MobileParty.MainParty == null)
+                {
+                    return;
+                }
+
+                var state = game.GameStateManager.ActiveState;
+                if (!(state is MapState))
+                {
+                    return;
+                }
+
+                var top = ScreenManager.TopScreen;
+                if (top == null || top.GetType().Name.IndexOf("Map", StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    return;
+                }
+
+                var hero = _pending;
+                if (hero.PartyBelongedTo == null)
+                {
+                    _pending = null;
+                    Log.Info("Conversation target lost its party; dropped.");
+                    return;
+                }
+
+                _pending = null;
+
                 var playerData = new ConversationCharacterData(
                     Hero.MainHero.CharacterObject, MobileParty.MainParty.Party,
                     false, false, false, false, false, false);
@@ -69,6 +83,7 @@ namespace Messenger
             }
             catch (Exception exception)
             {
+                _pending = null;
                 Log.Error("Remote conversation failed.", exception);
             }
         }
