@@ -105,7 +105,7 @@ namespace Messenger
                 _currentHero = hero;
                 if (_vm != null)
                 {
-                    _vm.ButtonText = hero.HasMet ? Localization.ButtonText : Localization.NotMet;
+                    _vm.ButtonText = Localization.ButtonText;
                     _vm.IsVisible = true;
                 }
 
@@ -135,12 +135,6 @@ namespace Messenger
                 Log.Info("SendCurrent: hero=" + (hero == null ? "null" : hero.Name.ToString()));
                 if (hero == null)
                 {
-                    return;
-                }
-
-                if (!hero.HasMet)
-                {
-                    Message(Localization.NotMet);
                     return;
                 }
 

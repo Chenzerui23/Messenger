@@ -4,6 +4,7 @@ using TaleWorlds.CampaignSystem.Conversation;
 using TaleWorlds.CampaignSystem.GameState;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.Core;
+using TaleWorlds.Library;
 using TaleWorlds.ScreenSystem;
 
 namespace Messenger
@@ -16,6 +17,7 @@ namespace Messenger
     {
         private static Hero _pending;
         private static DateTime _requestedAtUtc;
+        private static bool _waitingForPort;
 
         internal static void Request(Hero hero)
         {
@@ -26,6 +28,7 @@ namespace Messenger
 
             _pending = hero;
             _requestedAtUtc = DateTime.UtcNow;
+            _waitingForPort = false;
             Log.Info("Conversation requested for " + hero.Name + ", will open on a safe frame.");
         }
 
@@ -62,6 +65,28 @@ namespace Messenger
                 }
 
                 var hero = _pending;
+
+                // 海上不打开地图对话：原版在 NavalMapScreen/NavalMissionScreen 下开会话会出问题。
+                var mainParty = MobileParty.MainParty;
+                if (mainParty.IsCurrentlyAtSea || (hero.PartyBelongedTo != null && hero.PartyBelongedTo.IsCurrentlyAtSea))
+                {
+                    if (!_waitingForPort)
+                    {
+                        _waitingForPort = true;
+                        Log.Info("Conversation deferred: at sea (player=" + mainParty.IsCurrentlyAtSea +
+                                 ", target=" + (hero.PartyBelongedTo != null && hero.PartyBelongedTo.IsCurrentlyAtSea) + ").");
+                        try
+                        {
+                            InformationManager.DisplayMessage(new InformationMessage(Localization.SeaWait));
+                        }
+                        catch
+                        {
+                        }
+                    }
+
+                    return;
+                }
+
                 if (hero.PartyBelongedTo == null)
                 {
                     _pending = null;
@@ -70,6 +95,7 @@ namespace Messenger
                 }
 
                 _pending = null;
+                _waitingForPort = false;
 
                 var playerData = new ConversationCharacterData(
                     Hero.MainHero.CharacterObject, MobileParty.MainParty.Party,
@@ -84,6 +110,7 @@ namespace Messenger
             catch (Exception exception)
             {
                 _pending = null;
+                _waitingForPort = false;
                 Log.Error("Remote conversation failed.", exception);
             }
         }

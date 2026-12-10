@@ -15,6 +15,7 @@ namespace Messenger
         internal const string SentMessage = "信使已出发，{0} 天后抵达。";
         internal const string NotEnoughGold = "你的金币不够派遣信使。";
         internal const string NotMet = "你还没有见过这个人，无法派遣信使。";
+        internal const string SeaWait = "你正在海上，信使无法在这里安排对话；靠岸后会自动继续。";
         internal const string AlreadyInParty = "对方就在你的队伍里，直接对话即可。";
 
         internal const string AlreadyInTransit = "已有一名信使在路上了，等他回来再派吧。";

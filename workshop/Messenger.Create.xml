@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Tasks>
+  <CreateItem />
+  <UpdateItem>
+    <ModuleFolder Value="D:\Steam\steamapps\common\Mount &amp; Blade II Bannerlord\Modules\Messenger" />
+    <ItemDescription Value="在百科的角色页派一名信使去找你见过的人；过几天信使抵达后，你可以和对方远程对话。同一时间只允许 1 名信使在途，失败退一半费用。适用于骑马与砍杀 2 v1.5.7 单人战役，无需额外前置。&#10;&#10;Send a messenger to a hero you have met from the encyclopedia page, then talk to them remotely when the messenger arrives. Only one messenger can be on the way at a time. For Bannerlord v1.5.7 singleplayer." />
+    <Tags>
+      <Tag Value="Utility" />
+      <Tag Value="Singleplayer" />
+      <Tag Value="v1.5.7" />
+    </Tags>
+    <Image Value="D:\Steam\steamapps\common\Mount &amp; Blade II Bannerlord\Modules\Messenger\preview.png" />
+    <Visibility Value="Private" />
+  </UpdateItem>
+</Tasks>
