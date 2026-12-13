@@ -66,21 +66,23 @@ namespace Messenger
 
                 var hero = _pending;
 
-                // 海上不打开地图对话：NavalMapScreen 下开会话会直接崩游戏（已实测）。
-                // IsCurrentlyAtSea 在部分“港口/锚地”状态下为 false，所以同时看屏幕类型。
+                // 海上不打开地图对话：海上开会话会直接崩游戏（已实测）。
+                // 不能用屏幕类型判断：1.5.7 在陆地上顶层屏幕也可能是 NavalMapScreen。
+                // CampaignVec2.IsOnLand 才是实际位置。
                 var mainParty = MobileParty.MainParty;
-                var navalScreen = top.GetType().Name.IndexOf("Naval", StringComparison.OrdinalIgnoreCase) >= 0;
-                var playerAtSea = navalScreen || mainParty.IsCurrentlyAtSea || mainParty.IsInNavalAutoTravel;
+                var playerOnLand = mainParty.Position.IsOnLand;
+                var targetOnLand = hero.PartyBelongedTo == null || hero.PartyBelongedTo.Position.IsOnLand;
+                var playerAtSea = !playerOnLand || mainParty.IsCurrentlyAtSea;
                 var targetAtSea = hero.PartyBelongedTo != null &&
-                                  (hero.PartyBelongedTo.IsCurrentlyAtSea || hero.PartyBelongedTo.IsInNavalAutoTravel);
+                                  (!targetOnLand || hero.PartyBelongedTo.IsCurrentlyAtSea);
 
                 if (playerAtSea || targetAtSea)
                 {
                     if (!_waitingForPort)
                     {
                         _waitingForPort = true;
-                        Log.Info("Conversation deferred: at sea (screen=" + top.GetType().Name +
-                                 ", player=" + playerAtSea + ", target=" + targetAtSea + ").");
+                        Log.Info("Conversation deferred: at sea (playerOnLand=" + playerOnLand +
+                                 ", targetOnLand=" + targetOnLand + ").");
                         try
                         {
                             InformationManager.DisplayMessage(new InformationMessage(Localization.SeaWait));

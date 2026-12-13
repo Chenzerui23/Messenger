@@ -75,6 +75,10 @@
 
 ## 更新日志
 
+### v0.1.5
+- 修复“人在陆地上却提示在海上”：不再用顶层屏幕名（1.5.7 陆地上也可能是 `NavalMapScreen`）判断，改用 `CampaignVec2.IsOnLand` 的实际位置。
+- 只有玩家或对方真的在水上（或 `IsCurrentlyAtSea`）时才延迟对话；陆地正常打开。
+
 ### v0.1.4
 - 修复海上崩溃：`NavalMapScreen` 下信使到达时不再打开地图对话（实测会直接崩游戏）；改为提示“靠岸后自动继续”，靠岸后补开。
 - 判定同时看屏幕类型、`IsCurrentlyAtSea` 和 `IsInNavalAutoTravel`，避免“港口/锚地”状态下漏判。
