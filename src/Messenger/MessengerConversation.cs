@@ -66,15 +66,21 @@ namespace Messenger
 
                 var hero = _pending;
 
-                // 海上不打开地图对话：原版在 NavalMapScreen/NavalMissionScreen 下开会话会出问题。
+                // 海上不打开地图对话：NavalMapScreen 下开会话会直接崩游戏（已实测）。
+                // IsCurrentlyAtSea 在部分“港口/锚地”状态下为 false，所以同时看屏幕类型。
                 var mainParty = MobileParty.MainParty;
-                if (mainParty.IsCurrentlyAtSea || (hero.PartyBelongedTo != null && hero.PartyBelongedTo.IsCurrentlyAtSea))
+                var navalScreen = top.GetType().Name.IndexOf("Naval", StringComparison.OrdinalIgnoreCase) >= 0;
+                var playerAtSea = navalScreen || mainParty.IsCurrentlyAtSea || mainParty.IsInNavalAutoTravel;
+                var targetAtSea = hero.PartyBelongedTo != null &&
+                                  (hero.PartyBelongedTo.IsCurrentlyAtSea || hero.PartyBelongedTo.IsInNavalAutoTravel);
+
+                if (playerAtSea || targetAtSea)
                 {
                     if (!_waitingForPort)
                     {
                         _waitingForPort = true;
-                        Log.Info("Conversation deferred: at sea (player=" + mainParty.IsCurrentlyAtSea +
-                                 ", target=" + (hero.PartyBelongedTo != null && hero.PartyBelongedTo.IsCurrentlyAtSea) + ").");
+                        Log.Info("Conversation deferred: at sea (screen=" + top.GetType().Name +
+                                 ", player=" + playerAtSea + ", target=" + targetAtSea + ").");
                         try
                         {
                             InformationManager.DisplayMessage(new InformationMessage(Localization.SeaWait));
