@@ -1,35 +1,25 @@
 using System;
 using HarmonyLib;
+using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Conversation;
+using TaleWorlds.CampaignSystem.Encounters;
 
 namespace Messenger
 {
     /// <summary>
-    /// 远程对话没有 PlayerEncounter 上下文：对话里走“讨论/说服/交易”分支时会触发
-    /// MissionConversationVM.ExecuteContinue 空引用崩溃。这里在远程对话期间屏蔽这些入口。
+    /// 远程对话没有 PlayerEncounter 上下文。
+    /// 原版 MapEventHelper.OnConversationEnd 会直接访问 PlayerEncounter.Current，
+    /// 在远程对话结束（例如“说服离队→打开交易”这条分支）时会空引用崩溃。
+    /// 这里只在“远程对话 且 没有遭遇”时跳过它，正常地图遭遇对话不受影响。
     /// </summary>
-    [HarmonyPatch(typeof(ConversationManager), nameof(ConversationManager.AddToCurrentOptions))]
-    internal static class ConversationOptionGuard
+    [HarmonyPatch(typeof(Helpers.MapEventHelper), nameof(Helpers.MapEventHelper.OnConversationEnd))]
+    internal static class RemoteConversationEndGuard
     {
-        private static bool _warned;
-
-        private static bool Prefix(string id)
+        private static bool Prefix()
         {
-            if (!MessengerConversation.IsRemoteConversationActive || string.IsNullOrEmpty(id))
+            if (MessengerConversation.IsRemoteConversationActive && PlayerEncounter.Current == null)
             {
-                return true;
-            }
-
-            if (id.StartsWith("main_option_discussions", StringComparison.Ordinal) ||
-                id == "main_option_faction_hire" ||
-                id.IndexOf("barter", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                if (!_warned)
-                {
-                    _warned = true;
-                    Log.Info("Blocked encounter-dependent dialogue option in remote conversation: " + id);
-                }
-
+                Log.Info("Skip MapEventHelper.OnConversationEnd for remote conversation without encounter.");
                 return false;
             }
 
@@ -40,7 +30,7 @@ namespace Messenger
     [HarmonyPatch(typeof(ConversationManager), nameof(ConversationManager.EndConversation))]
     internal static class ConversationEndGuard
     {
-        private static void Prefix()
+        private static void Postfix()
         {
             MessengerConversation.IsRemoteConversationActive = false;
         }

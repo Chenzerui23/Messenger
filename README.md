@@ -75,6 +75,11 @@
 
 ## 更新日志
 
+### v0.1.7
+- 恢复远程对话的“讨论/说服/交易”选项（v0.1.6 的屏蔽方案太保守，已移除）。
+- 真正的崩溃点是远程对话结束时的 `MapEventHelper.OnConversationEnd`：它直接访问 `PlayerEncounter.Current`，远程对话没有遭遇对象。
+- 现在只在“远程对话 且 无遭遇”时跳过该方法，正常地图遭遇对话不受影响；`JoinKingdomAsClanBarterable` 本身有空值检查，交易应可正常走完。
+
 ### v0.1.6
 - 修复远程对话闪退：远程对话没有 `PlayerEncounter` 上下文，走“讨论/说服/交易”分支会在 `MissionConversationVM.ExecuteContinue` 触发空引用崩溃。
 - 远程对话期间屏蔽依赖遭遇上下文的分支（`main_option_discussions*`、`main_option_faction_hire`、含 `barter` 的选项），其它对话正常。
