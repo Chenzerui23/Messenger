@@ -19,7 +19,32 @@ namespace Messenger
             {
                 _harmony = new Harmony(HarmonyId);
                 _harmony.PatchAll(typeof(SubModule).Assembly);
-                Log.Info("Messenger loaded, conversation guard patched.");
+
+                var defectionType = AccessTools.TypeByName("TaleWorlds.CampaignSystem.CampaignBehaviors.LordDefectionCampaignBehavior");
+                var prefix = AccessTools.Method(typeof(RemoteEncounterContext), "Prefix");
+                var postfix = AccessTools.Method(typeof(RemoteEncounterContext), "Postfix");
+                var targets = new[]
+                {
+                    "conversation_leave_faction_barter_consequence",
+                    "conversation_defection_retry_barter_on_consequence",
+                    "defection_successful_on_consequence"
+                };
+                var patched = 0;
+                foreach (var name in targets)
+                {
+                    var method = defectionType == null ? null : AccessTools.Method(defectionType, name);
+                    if (method != null)
+                    {
+                        _harmony.Patch(method, new HarmonyMethod(prefix), new HarmonyMethod(postfix));
+                        patched++;
+                    }
+                    else
+                    {
+                        Log.Info("Defection method not found: " + name);
+                    }
+                }
+
+                Log.Info("Messenger loaded, conversation guard patched; defection methods=" + patched + ".");
             }
             catch (Exception exception)
             {

@@ -75,6 +75,12 @@
 
 ## 更新日志
 
+### v0.1.8
+- 再次修复远程劝离闪退：真正报错点是 `LordDefectionCampaignBehavior.conversation_leave_faction_barter_consequence` / `conversation_defection_retry_barter_on_consequence` / `defection_successful_on_consequence` 直接访问 `PlayerEncounter.Current.LeaveEncounter`，而远程对话没有遭遇对象。
+- 在这三个原版 consequence 执行期间临时补一个只带 `EncounteredParty` 的 `PlayerEncounter`，执行完立刻恢复；不长期修改地图遭遇状态。
+- v0.1.7 的 `OnConversationEnd` 判断是误判（原版本来就有空值检查），已移除。
+- 远程对话的讨论/说服/交易选项全部保留。
+
 ### v0.1.7
 - 恢复远程对话的“讨论/说服/交易”选项（v0.1.6 的屏蔽方案太保守，已移除）。
 - 真正的崩溃点是远程对话结束时的 `MapEventHelper.OnConversationEnd`：它直接访问 `PlayerEncounter.Current`，远程对话没有遭遇对象。
