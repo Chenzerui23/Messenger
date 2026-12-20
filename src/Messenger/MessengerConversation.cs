@@ -19,6 +19,8 @@ namespace Messenger
         private static DateTime _requestedAtUtc;
         private static bool _waitingForPort;
 
+        internal static bool IsRemoteConversationActive { get; set; }
+
         internal static void Request(Hero hero)
         {
             if (hero == null)
@@ -112,6 +114,7 @@ namespace Messenger
                     hero.CharacterObject, hero.PartyBelongedTo.Party,
                     false, false, false, false, false, false);
 
+                IsRemoteConversationActive = true;
                 CampaignMapConversation.OpenConversation(playerData, partnerData);
                 Log.Info("Remote conversation opened with " + hero.Name + ".");
             }
@@ -119,6 +122,7 @@ namespace Messenger
             {
                 _pending = null;
                 _waitingForPort = false;
+                IsRemoteConversationActive = false;
                 Log.Error("Remote conversation failed.", exception);
             }
         }

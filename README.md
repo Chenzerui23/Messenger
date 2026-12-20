@@ -75,6 +75,11 @@
 
 ## 更新日志
 
+### v0.1.6
+- 修复远程对话闪退：远程对话没有 `PlayerEncounter` 上下文，走“讨论/说服/交易”分支会在 `MissionConversationVM.ExecuteContinue` 触发空引用崩溃。
+- 远程对话期间屏蔽依赖遭遇上下文的分支（`main_option_discussions*`、`main_option_faction_hire`、含 `barter` 的选项），其它对话正常。
+- 需要 **Bannerlord.Harmony** 前置（正式版），不再自带 0Harmony。
+
 ### v0.1.5
 - 修复“人在陆地上却提示在海上”：不再用顶层屏幕名（1.5.7 陆地上也可能是 `NavalMapScreen`）判断，改用 `CampaignVec2.IsOnLand` 的实际位置。
 - 只有玩家或对方真的在水上（或 `IsCurrentlyAtSea`）时才延迟对话；陆地正常打开。

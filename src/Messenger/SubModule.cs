@@ -1,3 +1,5 @@
+using System;
+using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.Core;
 using TaleWorlds.InputSystem;
@@ -7,10 +9,36 @@ namespace Messenger
 {
     public class SubModule : MBSubModuleBase
     {
+        private const string HarmonyId = "com.chenzerui23.messenger";
+        private Harmony _harmony;
+
         protected override void OnSubModuleLoad()
         {
             base.OnSubModuleLoad();
-            Log.Info("Messenger loaded.");
+            try
+            {
+                _harmony = new Harmony(HarmonyId);
+                _harmony.PatchAll(typeof(SubModule).Assembly);
+                Log.Info("Messenger loaded, conversation guard patched.");
+            }
+            catch (Exception exception)
+            {
+                Log.Error("Messenger Harmony patch failed.", exception);
+            }
+        }
+
+        protected override void OnSubModuleUnloaded()
+        {
+            try
+            {
+                _harmony?.UnpatchAll(HarmonyId);
+            }
+            catch (Exception exception)
+            {
+                Log.Error("Messenger unpatch failed.", exception);
+            }
+
+            base.OnSubModuleUnloaded();
         }
 
         protected override void OnGameStart(Game game, IGameStarter gameStarterObject)

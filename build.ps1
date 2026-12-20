@@ -120,6 +120,7 @@ $references += Get-ChildItem -LiteralPath $binDir -Filter 'TaleWorlds.*.dll' |
     Where-Object { $_.Name -ne 'TaleWorlds.Native.dll' } |
     ForEach-Object { $_.FullName }
 $references += Join-Path $BannerlordDir 'Modules\SandBox\bin\Win64_Shipping_Client\SandBox.GauntletUI.dll'
+$references += 'D:\Steam\steamapps\workshop\content\261550\2859188632\bin\Win64_Shipping_Client\0Harmony.dll'
 
 $missing = $references | Where-Object { -not (Test-Path -LiteralPath $_) }
 if ($missing) { throw "Missing reference assemblies: $($missing -join ', ')" }
